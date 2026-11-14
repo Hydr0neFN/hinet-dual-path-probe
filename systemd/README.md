@@ -1,6 +1,6 @@
-# unit 檔、udev 規則與 PPPoE hook
+[English](README.en.md) · **繁體中文**
 
-**繁體中文** · [English](README.en.md)
+# unit 檔、udev 規則與 PPPoE hook
 
 這裡收錄的是直接從跑這些量測的那台機器上抓下來的**實際配置檔案**。因為每個檔案在 Linux 系統中的安裝路徑各不相同，在此統一攤平放在同一個目錄。請參考下表將檔案複製到對應位置，並執行 `systemctl daemon-reload`。
 

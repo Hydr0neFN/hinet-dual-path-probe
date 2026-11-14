@@ -1,6 +1,6 @@
-# Unit files, udev rules and the PPPoE hooks
-
 **English** · [繁體中文](README.md)
+
+# Unit files, udev rules and the PPPoE hooks
 
 The real files from the machine that produced the data, flattened into one directory
 because their install paths differ. Copy each to the path in the table, then
