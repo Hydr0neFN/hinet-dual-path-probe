@@ -2,122 +2,104 @@
 
 # CHT Static vs. Dynamic IP Ping Comparison for CS2
 
-A concurrent A/B of two HiNet account types on the same line, measured from one Raspberry Pi on the UDP path CS2 actually uses.
+On an otherwise idle line, CS2 would suddenly spike to 200 ms. I had a Raspberry Pi hold a static-IP and a dynamic-IP session on the same HiNet line at once and measured both for almost a month. Median ping on the game path was 33 ms on both. The difference is in the tail and the jitter: p99 to Cloudflare was 4 ms static, 193 ms dynamic.
 
-> **The measurement ended on 2026-09-21.** The probe and the hourly auto-publish are both disabled. The probe regenerated the data hourly while it ran, so the numbers end at its last cycle, and the dataset is final: `2026-08-26 11:55:50` → `2026-09-21 01:40:11`, **106,748 samples** (53,375 per path, i.e. 53,375 pairs) across 27 days. Every chart and number below is the final version and will not change again.
+**TL;DR:** get the static-IP plan; it makes a real difference (your line may differ). The difference is stability, not a lower average ping. The prose in this repository was written by Claude.
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="data/chart-dark.en.svg">
-  <img alt="Latency and packet loss over time on two ISP paths measured simultaneously" src="data/chart-light.en.svg">
-</picture>
-
-Full numbers, final: **[data/stats.en.md](data/stats.en.md)** · raw samples: [data/paired-scrubbed.csv](data/paired-scrubbed.csv)
-
-**TL;DR:** get the static-IP plan — it makes a real difference (your line may differ). The prose in this repository was written by Claude.
-
-## At a glance
-
-| | |
-|---|---|
-| Problem | CS2 ping spikes to 200 ms on an idle line. The ISP offers a free static-IP switch, but whether that changes the route is hard to measure honestly. |
-| What I built | A single-host A/B that measures both account types at the same instant, with a UDP RTT tool for the SDR path CS2 uses. |
-| Result | Game-path median ~34 ms on both accounts (paired delta ≈ 0 ms); jitter p95 20× worse on dynamic; Cloudflare median 3 ms vs 24 ms, past 200 ms at peak. |
-| Stack | shell, stdlib Python, systemd, PPPoE policy routing, Raspberry Pi, Cloudflare Worker |
-| Status | Measurement ended 2026-09-21; probe and auto-publish disabled; dataset frozen. |
-
-## How it works
-
-```
-  same line, same CPE, same instant
-  router (static IP) ─────┐
-                          ├──> Raspberry Pi probe
-  Pi PPPoE (dynamic IP) ──┘        │
-                                   ├─ ICMP ──> 1.1.1.1 (Cloudflare)
-                                   └─ UDP ───> Tokyo SDR relay (CS2)
-```
-
-Both paths are up at once: the router's normal connection, and a second PPPoE session the Pi dials with `nodefaultroute` and keeps off the default route. Every loop measures both at the same instant, so a transient on the line hits both and cancels out. The game path is measured with UDP to an SDR relay, not ICMP to a DNS resolver. `tools/gen_report.py` turns the samples into the charts and `data/stats.en.md`.
-
-## The problem
-
-CS2 was spiking to 200 ms on an otherwise idle connection. Server picker, DNS and Wi-Fi were all wrong. Traceroute pointed at the leg between HiNet (AS3462) and Cloudflare (AS13335), where the hops looked wrong in a way the rest of the path did not; the first theory was that traffic was detouring internationally instead of peering locally. That theory did not survive being measured: both accounts reach Cloudflare's Taipei colo, and the dynamic one is at 3 ms a quarter of the time. The fault was real; the first explanation was wrong.
-
-The ISP offers a free switch from a dynamic-IP account to a static-IP one — the dial-up suffix becomes `@ip.hinet.net`, and this is not an enterprise leased line. The obvious question is whether that actually changes the route. It is surprisingly hard to answer honestly: most advice online compares a speed test today against a memory of last week. This repo measures both at once instead; the method is in [docs/method.md](docs/method.md).
-
-## What the data says
-
-Final figures: [data/stats.en.md](data/stats.en.md).
-
-| | Static IP | Dynamic IP |
-|---|---|---|
-| **Game path** (Tokyo SDR relay, UDP) | median ~34 ms | median ~34 ms — **paired delta ≈ 0 ms** |
-| Game path p95 | flat, ≈ the median | wanders 38–52 ms |
-| **Cloudflare 1.1.1.1** | 3 ms, unwavering | 24 ms baseline, **200 ms+ under evening load, with packet loss** |
-
-- **The static IP does not lower game ping.** The median difference on the actual game transport is zero.
-- **It does remove jitter.** The static path's p95 equals its median hour after hour; the dynamic path's does not.
-- **The Cloudflare fault only exists on the dynamic path.** It is not a detour: both reach Cloudflare Taipei, and the dynamic path is at 3 ms a quarter of the time. Route quality to that one destination flips on one pool and not the other.
-
-### Day to day
-
-The chart above is a rolling 48-hour window, the last 48 hours before the probe was switched off. A quiet day looked identical to the one before it, so the auto-publish produced no commit and the repo looked stalled. The daily rollup below is one point per day for the whole measurement; the per-day numbers are in [data/history.csv](data/history.csv), one row per day, so the commit diff is readable on its own. The last day (2026-09-21) only covers up to 01:40, when the probe was stopped, so it holds fewer samples than a full day.
+> **The measurement ended on 2026-09-21**; the probe and the hourly auto-publish are both off. The dataset is final: `2026-08-26 11:55:50` → `2026-09-21 01:40:11`, **106,748 samples** (53,375 pairs).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="data/history-dark.en.svg">
-  <img alt="Daily rollup of game-path p95 and Cloudflare median for both ISP paths" src="data/history-light.en.svg">
+  <img alt="Daily history: game-path p95 nearly identical on both paths; the dynamic path's Cloudflare median switches between 3 and 24 ms; its jitter stays above the static path's" src="data/history-light.en.svg">
 </picture>
 
-## The jitter a 45-second probe cannot see
+*One point per day. The middle panel is the story: the dynamic path's latency to Cloudflare is not constantly bad, it switches for days at a time. Per-day numbers: [data/history.csv](data/history.csv).*
 
-The main probe samples every 45 seconds; a player feels what happens between samples, so a median or p95 cannot answer "does it bounce". Every cycle also fired a short high-rate burst — 50 ICMP echoes per path at 20 pps for 2.5 seconds — and recorded `jit_mdev` and `jit_max`. In the 2026-08-28 morning snapshot (868 paired bursts, about 9.5 hours), the p95 jitter differed by 20×, and **one dynamic burst in 6 contains a spike past 60 ms, against one in 868 on the static path**. Full tables and the ICMP trade-off: [docs/jitter.md](docs/jitter.md).
+## The whole run in numbers
+
+| | Static IP | Dynamic IP |
+|---|---|---|
+| Tokyo SDR relay (UDP, what CS2 uses), median / p95 | 33 / 34 ms | 33 / 35 ms |
+| Burst jitter to the same target, median of daily p95 | 0.6 ms | 9.8 ms |
+| Cloudflare 1.1.1.1, median / p95 / p99 | 3 / 3 / 4 ms | 4 / 37 / 193 ms |
+| Cycles with any loss to Cloudflare (about 53,000 each) | 83 | 435 |
+
+- **A static IP does not lower game ping.** The paired difference is 0 ms at the median and 2 ms at p95.
+- **Jitter differs a lot.** On 21 of 25 days the dynamic path's daily p95 jitter was at least 3× the static one.
+- **The Cloudflare fault is dynamic-only, and it comes and goes:** on 12 of 27 calendar days its daily median was 24 to 25 ms, on the others 3 to 4 ms.
+
+Full tables: [data/stats.en.md](data/stats.en.md) · raw samples: [data/paired-scrubbed.csv](data/paired-scrubbed.csv)
+
+## When it hurts
+
+![Hourly p95 to Cloudflare: the dynamic path is at about 190 to 207 ms from 20:00 to midnight, the static path at 3 to 4 ms all day](docs/img/cf-by-hour.png)
+
+From eight to midnight the dynamic path's p95 sits around 200 ms. To reproduce or refute this you **have to measure in the evening**; daytime data shows none of it.
+
+## The first guess was wrong
+
+Server picker, DNS and Wi-Fi were all cleared. Traceroute looked odd only between HiNet (AS3462) and Cloudflare (AS13335), and I guessed the traffic was detouring abroad instead of peering locally. Measuring killed that: both sessions reach Cloudflare Taipei, and about half of all dynamic-path samples over the run were within 5 ms. The fault was real; the first explanation was wrong.
+
+HiNet lets a dynamic-IP customer apply online for a free static IP: change the dial-up suffix to `@ip.hinet.net` (not the enterprise leased line). Does the route actually get better? Most advice compares today's speed test with a memory of last week. This repo measures both at once instead.
+
+## How it is measured
+
+```mermaid
+flowchart LR
+  R["router's session<br/>static IP"] --> P["Raspberry Pi probe"]
+  D["Pi's own PPPoE<br/>dynamic IP"] --> P
+  P -- "ICMP" --> C["Cloudflare 1.1.1.1"]
+  P -- "UDP + ICMP" --> S["Tokyo SDR relay"]
+```
+
+Same line, same modem, same instant, so a transient hits both and cancels out. The dynamic session is a second PPPoE dialled by the Pi with `nodefaultroute`, kept off the default route. The game path is measured with UDP to an SDR relay, because pinging a DNS resolver does not measure the path a game takes. One cycle is about 40 seconds. Method and traps: [docs/method.md](docs/method.md).
+
+The last 48 hours before the probe was switched off (the dynamic path happened to drop from 24 back to 3 ms):
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="data/chart-dark.en.svg">
+  <img alt="Last 48 hours: Cloudflare latency, Tokyo relay latency and share of samples with loss" src="data/chart-light.en.svg">
+</picture>
+
+## The jitter a 40-second sample cannot see
+
+What a player feels happens between samples. So from 2026-08-28 every cycle also fired a burst: 50 ICMP echoes per path at 20 pps for 2.5 seconds. In the first morning's snapshot (868 pairs) p95 jitter differed by 20×, and one dynamic burst in 6 had a spike past 60 ms, against one in 868 on the static path. The price: ICMP may not take the same route as the game's UDP. Tables: [docs/jitter.md](docs/jitter.md).
 
 ## Same BRAS, different route
 
-Both sessions terminate on the same BRAS: across 105 static and 97 dynamic hop traces, the first IP hop is identical, and so is the next. They split two hops past the BRAS and stay split. Cloudflare's `/cdn-cgi/trace` reports `colo=TPE loc=TW` for both, so neither leaves the country. The dynamic path still reaches 3 ms a quarter of the time, so the 24 ms median is not a longer road — what is left is upstream routing or QoS state flipping between a good and a bad mode. That answer covers this line only; another subscriber may land on a different BRAS. Full tables and the 2026-08-29 update: [docs/routing.md](docs/routing.md).
+Both sessions terminate on the same BRAS: across 105 static and 97 dynamic hop traces the first two hops are identical, and the paths split after that. So the BRAS is not the variable here. The likely explanation is upstream routing or QoS for that dynamic range flipping between good and bad, which is inference; from the customer side I only see the effect. Full tables, and how the fault "moved" on 29 August and was back the next day: [docs/routing.md](docs/routing.md).
 
-## Why Valorant is unaffected
+## Why Valorant was fine
 
-Valorant was usually fine on the same line while CS2 was spiking. Riot lands in Taipei at TPIX and carries the traffic on Riot Direct (AS6507), its own backbone; the dynamic IP range's route to Cloudflare Taipei flips between good and bad, so CS2 is exposed to that leg and Valorant never touches it. The probe does **not** measure Valorant — this is a structural explanation, not a result. More: [docs/valorant.md](docs/valorant.md).
+Riot peers at TPIX and carries traffic on its own Riot Direct network (AS6507), so it never touches that leg to Cloudflare. The probe did **not** measure Valorant; this is an argument from the topology: [docs/valorant.md](docs/valorant.md).
 
-## Limits and open items
+## Limits
 
-- The relay→game-server leg is invisible here. Of ~82 ms observed in-game, the probe sees ~33 ms. A clean probe during a bad game points at that leg.
-- One line, one ISP, one city. This is a method you can re-run, not a general claim about static IPs.
-- Both sessions share a BRAS, so it is not a variable here — but that says nothing about subscribers on a different one.
-- The final dataset is 26 days and **53,375 paired samples** (106,748 one-sided); one night was lost to an unrelated hardware failure (see below).
-- Two PCs on the same LAN measured 80 ms and 20 ms at the same moment, same account and server. That was a reported observation, not a probe measurement; the shared path was identical, so it points at per-client relay selection. The spread between two machines can be wider than between account types.
-- Whether the original fault is periodic was not settled: the note was written 3.5 days in, against a roughly weekly cycle, and the question was not revisited on the 26-day dataset.
-
-## Repo layout
-
-| Path | What it is |
-|---|---|
-| `scripts/probe.sh` | the sampling loop: both paths, every ~45 s, one CSV row each |
-| `scripts/sdrping.py` | UDP RTT against a Steam Datagram Relay — the interesting bit |
-| `scripts/hoptrace.sh` | hop-by-hop trace via plain `ping -t`, for when `mtr` is broken |
-| `scripts/udptrace.py` | UDP traceroute matching returned ICMP by source port |
-| `tools/gen_report.py` | CSV → charts + stats, stdlib only, runs on the Pi |
-| `tools/publish.sh` | regenerate and push; ran hourly on a timer during the measurement, now disabled |
-| `cf-heartbeat/` | a Cloudflare Worker dead-man switch for the probe host |
-| `systemd/` | the actual unit files, udev rules and PPPoE hooks, with install paths |
-| `docs/` | deeper notes: the method, jitter, routing and Valorant |
-
-`mtr` is unusable on this box in both ICMP and UDP modes (hop 1, then `???` forever), hence the hand-rolled tracers. If yours works, use it.
-
-## Build / run
-
-1. Get relay addresses for your region from Valve's `GetSDRConfig` endpoint (see [docs/method.md](docs/method.md)).
-2. Point `scripts/sdrping.py` at one and confirm you get `Invalid/unknown MsgID 0` back.
-3. If your ISP offers a second account type, dial it with `nodefaultroute` + a policy route so it never touches your default path.
-4. Run `scripts/probe.sh` under systemd and leave it alone for several days, **including evenings** — off-peak data will tell you nothing.
-
-The whole thing is a few hundred lines of shell and stdlib Python on hardware that was already running. Unit files, udev rules and install paths: [systemd/README.en.md](systemd/README.en.md).
+- One line, one ISP, one city. Re-run the method; do not copy the conclusion. Another subscriber may land on a different BRAS.
+- The relay-to-game-server leg is invisible. In game I saw about 82 ms; the probe sees only the roughly 33 ms to the relay.
+- Samples before `2026-08-27 21:02` were taken one path after the other, about 9 s apart.
+- Two PCs on one LAN measured 80 ms and 20 ms at the same moment (same account and server). Reported, not measured by the probe; the spread between machines can exceed the spread between account types.
+- Whether the fault is periodic was not analysed.
 
 ## The hardware detour
 
-Halfway through, the probe host started crashing whenever the desk was bumped. Root lived on a USB SSD, so a momentary contact glitch killed the whole OS — and took 13 hours of peak-hour data with it, which is the gap in the chart.
+Halfway through, the probe host crashed whenever the desk was bumped: root lived on a USB SSD, and a momentary contact fault took the whole system down, losing about 13 hours including an evening peak. That is the gap in the data. The fix is written up in [rpi4-usb-ssd-resilience](https://github.com/Hydr0neFN/rpi4-usb-ssd-resilience).
 
-The fix, and the three bugs found while proving it, live in **[rpi4-usb-ssd-resilience](https://github.com/Hydr0neFN/rpi4-usb-ssd-resilience)**: root moved to the SD card, the SSD became a `nofail` mount, and a recovery ladder brings it back in 22 seconds without human hands. Relevant to anyone running a Pi on a USB SSD with a Realtek RTL9210 bridge.
+## Run it yourself
+
+1. Get relay addresses for your region from Valve's `GetSDRConfig` (see [the method](docs/method.md)).
+2. Point `scripts/sdrping.py` at one; `Invalid/unknown MsgID 0` back means it works.
+3. If your ISP offers a second account type, dial it with `nodefaultroute` and a policy route so it never touches your default path.
+4. Run `scripts/probe.sh` under systemd for several days, evenings included.
+
+Shell and standard-library Python only. Unit files, udev rules and install paths: [systemd/README.en.md](systemd/README.en.md).
+
+| Path | What it is |
+|---|---|
+| `scripts/probe.sh`, `scripts/sdrping.py` | sampling loop; UDP RTT to an SDR relay |
+| `scripts/hoptrace.sh`, `scripts/udptrace.py` | hand-rolled tracers, because `mtr` only showed hop 1 on this box |
+| `tools/gen_report.py`, `tools/gen_history.py`, `tools/publish.sh` | CSV to charts and tables; pushed hourly during the run, now off |
+| `cf-heartbeat/` | a Cloudflare Worker dead-man switch watching the probe host |
 
 ## License
 

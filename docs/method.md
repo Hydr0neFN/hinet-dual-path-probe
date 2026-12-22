@@ -85,7 +85,7 @@ burst allowance (around 10 packets), after which the refill rate is extremely sl
 second).
 
 This also explains why the original 0.12 / 0.35 / 0.8 s intervals showed "similar ratios" — those tests
-were short bursts sending 8 packets over a 45-second cycle, which fell entirely within the bucket
+were short bursts sending 8 packets over a 40-second cycle, which fell entirely within the bucket
 capacity, masking any rate-limiting effects.
 
 **Therefore, this tool must only be used to measure latency (RTT), and should never be used as an

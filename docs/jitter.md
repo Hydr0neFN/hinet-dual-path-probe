@@ -1,8 +1,8 @@
 **English** · [繁體中文](jitter.zh-TW.md)
 
-# The jitter a 45-second probe cannot see
+# The jitter a 40-second sample cannot see
 
-The main probe samples every 45 seconds. What a player feels happens between two samples, so a median or
+The main probe samples about every 40 seconds. What a player feels happens between two samples, so a median or
 a p95 cannot answer "does it bounce".
 
 So every cycle from then on also fired a short high-rate burst: 50 ICMP echoes per path at 20 pps for
@@ -40,6 +40,10 @@ Paired, at the same instant against the same target: the dynamic path is the jit
 **93.4% of cycles (811 / 868)**, with a paired difference of **+0.32 ms** at the median and **+10.63 ms**
 at the p95. The point is not the average — it is that nine times in ten the dynamic path is worse, and
 when it is worse it is much worse.
+
+Over the whole run (`data/history.csv`, 25 days from 2026-08-28) the median of the daily p95 jitter is 9.8 ms
+on the dynamic path and 0.6 ms on the static one, and the dynamic figure is at least 3× the static one on 21
+of those days. It was not constant: from 09-08 to 09-11 the dynamic p95 was only 1.4 to 2.4 ms.
 
 The median ping has not moved. The stability has. The daily rollup carries a third panel for this, and
 the per-day numbers are in [`data/history.csv`](../data/history.csv).

@@ -24,7 +24,9 @@ Identical until two hops past the BRAS, then they split, and stay split.
 Cloudflare's own `/cdn-cgi/trace` endpoint, queried three times per session, reports `colo=TPE loc=TW`
 on both. Both sessions reach Cloudflare Taipei. Neither leaves the country.
 
-Which makes the spread the interesting part (~3,500 samples per path):
+Which makes the spread the interesting part. This table is an **early snapshot** (~3,500 samples per path, the
+first days of the run); the final figures are in [`data/stats.en.md`](../data/stats.en.md), where the dynamic
+median is 4 ms and its p95 37 ms.
 
 | | p25 | median | p95 | p99 | max |
 |---|---|---|---|---|---|
@@ -47,6 +49,9 @@ does not settle is the wider objection — another subscriber may land on a diff
 nothing here speaks to that.
 
 ## 2026-08-29 update: the fault moved
+
+*It did not stay that way. From 08-30 the dynamic path's daily median was 24 to 25 ms again, and over the whole
+run that happened on 12 of 27 days ([`data/history.csv`](../data/history.csv)).*
 
 The dynamic path's Cloudflare penalty is gone. Its median dropped from 24 ms to 8 ms, which is now
 exactly what the static path measures.
