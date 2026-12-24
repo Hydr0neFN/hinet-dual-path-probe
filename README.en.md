@@ -36,9 +36,9 @@ Full tables: [data/stats.en.md](data/stats.en.md) · raw samples: [data/paired-s
 
 From eight to midnight the dynamic path's p95 sits around 200 ms. To reproduce or refute this you **have to measure in the evening**; daytime data shows none of it.
 
-## The first guess was wrong
+## The first hypothesis, ruled out by measuring
 
-Server picker, DNS and Wi-Fi were all cleared. Traceroute looked odd only between HiNet (AS3462) and Cloudflare (AS13335), and I guessed the traffic was detouring abroad instead of peering locally. Measuring killed that: both sessions reach Cloudflare Taipei, and about half of all dynamic-path samples over the run were within 5 ms. The fault was real; the first explanation was wrong.
+Server picker, DNS and Wi-Fi were all cleared. Traceroute looked odd only between HiNet (AS3462) and Cloudflare (AS13335), and the first hypothesis was that the traffic was detouring abroad instead of peering locally. Measurement ruled that out: both sessions reach Cloudflare Taipei, and about half of all dynamic-path samples over the run were within 5 ms. The fault is real; the detour explanation does not fit the data.
 
 HiNet lets a dynamic-IP customer apply online for a free static IP: change the dial-up suffix to `@ip.hinet.net` (not the enterprise leased line). Does the route actually get better? Most advice compares today's speed test with a memory of last week. This repo measures both at once instead.
 
